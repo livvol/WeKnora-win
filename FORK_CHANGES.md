@@ -22,7 +22,7 @@
 | 数据目录设置 | `cmd/desktop/desktop_datadir*.go`、`app.go`、`prefs*.go`、`frontend/src/views/settings/components/DataDirectorySetting.vue` | `4893f9120` `650942a4f` `fe69eeed9` |
 | 文档与仓库杂项 | `README.md`、`README_CN.md`、`.gitignore`、`cmd/desktop/wails.json` | `cd711b146` `8d358bccb` `bb72fba98` |
 | jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`.github/workflows/release-windows.yml`、`cmd/desktop/build/windows/installer/project.nsi`、`.gitignore` | `070eae49a` |
-| 桌面端外链拦截 | `cmd/desktop/main.go`、`frontend/src/views/chat/components/AgentStreamDisplay.vue` | 【待补提交号】 |
+| 桌面端外链拦截 | `cmd/desktop/main.go`、`frontend/src/views/chat/components/AgentStreamDisplay.vue` | `ad0a1037a` |
 
 ## 1. 发布流水线
 
