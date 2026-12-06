@@ -187,3 +187,15 @@
 - 改数据目录需要重启，不做运行时热搬。
 - 数据目录设置只在 Windows 提供。
 - 不自动跟进上游，同步和发版都由人触发。
+
+## 10. 本机一次性设置
+
+`gh` 在多 remote 且存在名为 `upstream` 的 remote 时，会把 base repo 解析成 `Tencent/WeKnora`，
+于是 `gh release`、`gh run`、`gh pr` 这类命令默认打到上游（写 `-R` 才能打到本 fork）。
+两种修法：
+
+- 整个机器：`git config --global remote.origin.gh-resolved base`，新 clone 也生效（已验证）。
+- 单个 clone：`gh repo set-default livvol/WeKnora-win`，只写进该仓库的 `.git/config`。
+
+撤销机器级设置：`git config --global --unset remote.origin.gh-resolved`。
+现在本机用的是机器级设置，`.git/config` 里不再写这条。
