@@ -217,6 +217,37 @@ jobs:
           export CGO_CFLAGS="-I${SQLITE3H_DIR} -Wno-deprecated-declarations"
           go test -tags "desktop,sqlite_fts5" ./cmd/desktop
 
+      # 缓存 cargo 依赖与编译产物，减少重复发版时的下载与编译时间。
+      # key 覆盖 Cargo.lock/Cargo.toml/构建脚本；rustc 版本变化时 cargo 按
+      # fingerprint 自行重建，缓存退化为仅省下载，不会误用陈旧产物。
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            third_party/anydoc-go/target
+          key: anydoc-${{ runner.os }}-gnu-${{ hashFiles('third_party/anydoc-go/Cargo.lock', 'third_party/anydoc-go/Cargo.toml', 'scripts/build-anydoc-lib.sh') }}
+          restore-keys: |
+            anydoc-${{ runner.os }}-gnu-
+
+      # anydoc 进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）。
+      # CI 的 cgo 走 mingw gcc，必须产出 gnu 目标的 libanydoc_go.a（msvc 的
+      # anydoc_go.lib 与 mingw ld 的 -l 查找约定不匹配）。build-anydoc-lib.sh
+      # 内部会用 objcopy 剥掉 .llvm* 段（Go 链接器会拒绝带 .llvmbc 的归档）。
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Build anydoc parser engine (Rust)
+        run: |
+          set -euo pipefail
+          # rust 的 gnu 目标默认找 x86_64-w64-mingw32-gcc/ar；choco mingw 只有
+          # 无前缀的 gcc/ar，这里显式指过去。
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=gcc
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_AR=ar
+          TARGET=x86_64-pc-windows-gnu ./scripts/build-anydoc-lib.sh
+          test -f third_party/anydoc-go/lib/windows_amd64/libanydoc_go.a
+
       - name: Build desktop app and NSIS installer
         run: |
           set -euo pipefail
@@ -232,7 +263,7 @@ jobs:
           # 不要用 -o：wails 的 -o 会原样覆盖输出文件名（不补 .exe），导致产物叫
           # "WeKnora Lite"（无扩展名）；去掉 -o 则用 wails.json 的 outputfilename
           # 并在 Windows 上自动补 .exe -> "WeKnora Lite.exe"。
-          wails build -clean -nsis -tags "desktop,sqlite_fts5" -ldflags="${LDFLAGS}"
+          wails build -clean -nsis -tags "desktop,sqlite_fts5,anydoc" -ldflags="${LDFLAGS}"
           ls -l build/bin
           # go 链接器对不存在的 -X 符号是静默忽略的，所以直接确认 fork 名进了二进制；
           # 否则"检查更新"会退回上游仓库，永远查不到资产。
@@ -396,12 +427,43 @@ jobs:
           test -f dict/jieba.dict.utf8
           ls -lh dict
 
+      # 缓存 cargo 依赖与编译产物，减少重复发版时的下载与编译时间。
+      # key 覆盖 Cargo.lock/Cargo.toml/构建脚本；rustc 版本变化时 cargo 按
+      # fingerprint 自行重建，缓存退化为仅省下载，不会误用陈旧产物。
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            third_party/anydoc-go/target
+          key: anydoc-${{ runner.os }}-gnu-${{ hashFiles('third_party/anydoc-go/Cargo.lock', 'third_party/anydoc-go/Cargo.toml', 'scripts/build-anydoc-lib.sh') }}
+          restore-keys: |
+            anydoc-${{ runner.os }}-gnu-
+
+      # anydoc 进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）。
+      # CI 的 cgo 走 mingw gcc，必须产出 gnu 目标的 libanydoc_go.a（msvc 的
+      # anydoc_go.lib 与 mingw ld 的 -l 查找约定不匹配）。build-anydoc-lib.sh
+      # 内部会用 objcopy 剥掉 .llvm* 段（Go 链接器会拒绝带 .llvmbc 的归档）。
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Build anydoc parser engine (Rust)
+        run: |
+          set -euo pipefail
+          # rust 的 gnu 目标默认找 x86_64-w64-mingw32-gcc/ar；choco mingw 只有
+          # 无前缀的 gcc/ar，这里显式指过去。
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=gcc
+          export CARGO_TARGET_X86_64_PC_WINDOWS_GNU_AR=ar
+          TARGET=x86_64-pc-windows-gnu ./scripts/build-anydoc-lib.sh
+          test -f third_party/anydoc-go/lib/windows_amd64/libanydoc_go.a
+
       - name: Build WeKnora-lite.exe
         run: |
           eval "$(./scripts/get_version.sh env)"
           LDFLAGS="$(./scripts/get_version.sh ldflags) -X 'google.golang.org/protobuf/reflect/protoregistry.conflictPolicy=warn'"
           export CGO_CFLAGS="-I${SQLITE3H_DIR} -Wno-deprecated-declarations"
-          go build -tags "sqlite_fts5" -ldflags="${LDFLAGS}" -o WeKnora-lite.exe ./cmd/server
+          go build -tags "sqlite_fts5,anydoc" -ldflags="${LDFLAGS}" -o WeKnora-lite.exe ./cmd/server
           ls -lh WeKnora-lite.exe
 
       # CLI 版按 LITE.md 的约定自动读取程序目录下的 .env.lite，

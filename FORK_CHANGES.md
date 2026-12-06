@@ -253,3 +253,40 @@ Wails webview 内可解析，系统浏览器打不开。典型表现：智能体
 
 - 桌面端点击 `href="#"`、相对路径、`/platform/...` 同源链接在 webview 内正常处理。
 - 聊天消息 / wiki 抽屉里的外部网页引用仍打开系统浏览器。
+
+## 13. Windows 发行包启用 anydoc 解析引擎
+
+### 背景
+
+anydoc 是进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag），标准版 Docker 镜像默认带
+（`WITH_ANYDOC=1`）。fork 的 Windows 发行流水线此前不带 `anydoc` tag，也不编译 Rust 归档，
+桌面版 / CLI 版里 anydoc 显示为不可用，电子版 Word/PPT/Excel 在本地没有进程内解析器。
+
+### 改动
+
+- `scripts/build-anydoc-lib.sh`：新增 `x86_64-pc-windows-gnu` 目标（→ `windows_amd64/libanydoc_go.a`）。
+  用 gnu 而非 msvc 目标的原因：CI 的 cgo 走 mingw gcc，`-lanydoc_go` 按 GNU 约定找 `libanydoc_go.a`；
+  msvc 目标产 `anydoc_go.lib`，与 mingw ld 不匹配。
+- `third_party/anydoc-go/anydoc.go`：`#cgo windows,amd64` 补上 Rust std 在 Windows 需要的系统库
+  （`-lbcrypt -ladvapi32 -luserenv -lntdll -lws2_32 -lsynchronization`，其中 synchronization 提供
+  `WaitOnAddress`/`WakeByAddress*` futex 符号），对齐 Linux 侧 `-lm -lstdc++ -ldl -lpthread` 的写法。
+- `.github/workflows/release-windows.yml`：desktop / cli 两个 job 在构建前用
+  `dtolnay/rust-toolchain@stable` 装 `x86_64-pc-windows-gnu` target，跑 `build-anydoc-lib.sh`，
+  build tag 加上 `anydoc`（`desktop,sqlite_fts5,anydoc` / `sqlite_fts5,anydoc`）；并用
+  `actions/cache@v4` 缓存 `~/.cargo/registry`、`~/.cargo/git`、`third_party/anydoc-go/target`
+  （key 取 Cargo.lock/Cargo.toml/构建脚本哈希，rustc 版本变化时按 fingerprint 自动重建）。
+
+### 已知风险 / 待验证
+
+- cbindgen（build.rs 的 build-dependency）需要 libclang，Windows runner 上没有；build.rs 对 cbindgen
+  失败只告警不报错，committed 的 `include/anydoc.h` 是权威，所以不影响构建。
+- Rust gnu 目标链接靠 `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER/AR` 指到 choco mingw 的无前缀 gcc/ar。
+- Go 链接器在 Windows 上同样会扫描 `#cgo LDFLAGS` 归档并拒绝 `.llvmbc` 段（实测复现）；
+  `strip_llvm_lto_sections` 原用 readelf 探测段，只认 ELF、读不出 Windows 的 COFF 归档，
+  已改为 objdump（同时支持 ELF/COFF），用 objcopy 整体剥掉 `.llvm*` 段，本机已验证通过。
+- 首次验证以 workflow_dispatch 跑一次 `release-windows.yml`，观察 Rust 编译与最终链接是否通过。
+
+### 回归点
+
+- 桌面版 / CLI 版设置页「解析引擎」能看到 anydoc 可用，上传电子版 docx/xlsx/pptx 能本地解析。
+- 未加 `anydoc` 的既有构建（如 `go test -tags desktop,sqlite_fts5 ./cmd/desktop`）仍走 stub，不需归档。

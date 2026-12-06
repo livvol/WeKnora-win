@@ -25,13 +25,14 @@ case "$target" in
   x86_64-apple-darwin) lib_dir=darwin_amd64 ;;
   aarch64-apple-darwin) lib_dir=darwin_arm64 ;;
   x86_64-pc-windows-msvc) lib_dir=windows_amd64 ;;
+  x86_64-pc-windows-gnu) lib_dir=windows_amd64 ;;
   x86_64-unknown-linux-gnu) lib_dir=linux_amd64_gnu ;;
   aarch64-unknown-linux-gnu) lib_dir=linux_arm64_gnu ;;
   x86_64-unknown-linux-musl) lib_dir=linux_amd64_musl ;;
   aarch64-unknown-linux-musl) lib_dir=linux_arm64_musl ;;
   *)
     echo "error: unsupported target '$target'." >&2
-    echo "Supported: {x86_64,aarch64}-{apple-darwin,unknown-linux-{gnu,musl}}, x86_64-pc-windows-msvc" >&2
+    echo "Supported: {x86_64,aarch64}-{apple-darwin,unknown-linux-{gnu,musl}}, x86_64-pc-windows-{msvc,gnu}" >&2
     exit 1
     ;;
 esac
@@ -141,9 +142,11 @@ cargo build --release --locked --manifest-path "$crate_dir/Cargo.toml" --target 
 # resolves to that day.
 strip_llvm_lto_sections() {
   local lib="$1"
-  command -v readelf >/dev/null 2>&1 && command -v objcopy >/dev/null 2>&1 || return 0
+  command -v objdump >/dev/null 2>&1 && command -v objcopy >/dev/null 2>&1 || return 0
   local sections section
-  sections=$(readelf -S "$lib" 2>/dev/null | grep -oE '\.llvm[a-zA-Z0-9_]+' | sort -u || true)
+  # objdump 同时支持 ELF 与 COFF 归档（readelf 只看 ELF，Windows 的 COFF 归档读不出段，
+  # 会误判为无需剥而把 .llvmbc 留给 Go 链接器）。
+  sections=$(objdump -h "$lib" 2>/dev/null | grep -oE '\.llvm[a-zA-Z0-9_]+' | sort -u || true)
   [ -n "$sections" ] || return 0
   while IFS= read -r section; do
     [ -n "$section" ] || continue
