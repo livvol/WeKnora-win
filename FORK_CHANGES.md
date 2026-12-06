@@ -21,7 +21,8 @@
 | 应用内更新 | `cmd/desktop/update.go`、`cmd/desktop/update_installed_*.go` | `f9c66bbe1` `bb72fba98` `d94fe784d` `279aa829f` `650942a4f` `fe69eeed9` |
 | 数据目录设置 | `cmd/desktop/desktop_datadir*.go`、`app.go`、`prefs*.go`、`frontend/src/views/settings/components/DataDirectorySetting.vue` | `4893f9120` `650942a4f` `fe69eeed9` |
 | 文档与仓库杂项 | `README.md`、`README_CN.md`、`.gitignore`、`cmd/desktop/wails.json` | `cd711b146` `8d358bccb` `bb72fba98` |
-| jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`.github/workflows/release-windows.yml`、`cmd/desktop/build/windows/installer/project.nsi`、`.gitignore` | 【待补提交号】 |
+| jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`.github/workflows/release-windows.yml`、`cmd/desktop/build/windows/installer/project.nsi`、`.gitignore` | `070eae49a` |
+| 桌面端外链拦截 | `cmd/desktop/main.go`、`frontend/src/views/chat/components/AgentStreamDisplay.vue` | 【待补提交号】 |
 
 ## 1. 发布流水线
 
@@ -228,3 +229,27 @@
 
 - 安装版 / 绿色版 / Web CLI 版启动不再 panic，能正常出界面。
 - 在无 Go、无 module cache 的干净 Windows 机器上，三种产物都能启动。
+
+## 12. 桌面端外链拦截只识别跨源链接（修复「去配置」跳系统浏览器）
+
+### 问题
+
+`cmd/desktop/main.go` 注入的 `dragHandlerJS` 用 `a.href`（DOM 里永远是解析后的绝对 URL）判断是否外链，
+把 `href="#"` 这类同源链接也当成外链，用 `BrowserOpenURL` 打开到系统浏览器；`wails.localhost` 只在
+Wails webview 内可解析，系统浏览器打不开。典型表现：智能体未就绪提示里的「去配置」链接点了之后，
+系统浏览器打开 `http://wails.localhost/platform/creatChat#`，页面无法访问。
+
+`frontend/src/views/chat/components/AgentStreamDisplay.vue` 里 `handleWikiDrawerClick` 与 `onRootClick`
+也用 `aEl.href.startsWith('http://')` 判断，聊天内容 / wiki 抽屉里的同源链接同样会被误判。
+
+### 修复
+
+- `cmd/desktop/main.go`：`dragHandlerJS` 增加 `isExternalURL()`，只对跨源链接调用 `BrowserOpenURL`；
+  `window.open` 覆盖逻辑同步收紧。
+- `frontend/src/views/chat/components/AgentStreamDisplay.vue`：增加 `isExternalLinkHref()`，
+  `handleWikiDrawerClick` 与 `onRootClick` 改用跨源判断。
+
+### 回归点
+
+- 桌面端点击 `href="#"`、相对路径、`/platform/...` 同源链接在 webview 内正常处理。
+- 聊天消息 / wiki 抽屉里的外部网页引用仍打开系统浏览器。

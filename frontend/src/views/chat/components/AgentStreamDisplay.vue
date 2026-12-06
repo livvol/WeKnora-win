@@ -1208,6 +1208,19 @@ const entityLinkLabels = computed(() => ({
   chunk: t('agentStream.entityLink.chunk'),
 }));
 
+// `a.href` is always an absolute URL, so a same-origin link (an anchor or an
+// internal /platform/... path) must not be treated as external. Only links to
+// a different origin should go to the system browser: the wails.localhost host
+// does not resolve outside the Wails webview.
+const isExternalLinkHref = (href: string): boolean => {
+  if (!href || (!href.startsWith('http://') && !href.startsWith('https://'))) return false;
+  try {
+    return new URL(href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+};
+
 const handleWikiDrawerClick = (e: MouseEvent) => {
   const target = e.target as HTMLElement;
   if (target.closest('.citation-wiki')) {
@@ -1223,12 +1236,10 @@ const handleWikiDrawerClick = (e: MouseEvent) => {
     // allow link navigation inside drawer
     const aEl = target.closest?.('a') as HTMLAnchorElement | null;
     // @ts-ignore
-    if (aEl && aEl.href && window.runtime && window.runtime.BrowserOpenURL) {
-      if (aEl.href.startsWith('http://') || aEl.href.startsWith('https://')) {
-        e.preventDefault();
-        // @ts-ignore
-        window.runtime.BrowserOpenURL(aEl.href);
-      }
+    if (aEl && isExternalLinkHref(aEl.href) && window.runtime && window.runtime.BrowserOpenURL) {
+      e.preventDefault();
+      // @ts-ignore
+      window.runtime.BrowserOpenURL(aEl.href);
     }
   }
 };
@@ -2795,13 +2806,11 @@ const onRootClick = (e: Event) => {
   // Handle generic a clicks (especially in Wails desktop)
   const aEl = target.closest?.('a') as HTMLAnchorElement | null;
   // @ts-ignore
-  if (aEl && aEl.href && window.runtime && window.runtime.BrowserOpenURL) {
-    if (aEl.href.startsWith('http://') || aEl.href.startsWith('https://')) {
-      e.preventDefault();
-      // @ts-ignore
-      window.runtime.BrowserOpenURL(aEl.href);
-      return;
-    }
+  if (aEl && isExternalLinkHref(aEl.href) && window.runtime && window.runtime.BrowserOpenURL) {
+    e.preventDefault();
+    // @ts-ignore
+    window.runtime.BrowserOpenURL(aEl.href);
+    return;
   }
 };
 

@@ -147,26 +147,37 @@ window.addEventListener('mousedown',function(e){
   window.addEventListener('mouseup',up,true);
 },true);
 
-// Intercept external link clicks and window.open so they open in the system browser
+// Intercept external link clicks and window.open so they open in the system browser.
+// 'a.href' is always an absolute URL, so a same-origin link such as 'href="#"'
+// (e.g. the agent-not-ready toast action) must NOT be forwarded:
+// the wails.localhost host only resolves inside this webview.
+function isExternalURL(u){
+  if(typeof u!=='string')return false;
+  var s=u.trim();
+  if(s.indexOf('http://')!==0&&s.indexOf('https://')!==0)return false;
+  try{
+    var url=new URL(s, window.location.href);
+    return url.origin!==window.location.origin;
+  }catch(_){return false;}
+}
+
 document.addEventListener('click',function(e){
   var el=e.target;
   while(el&&el.tagName!=='A')el=el.parentElement;
   if(!el||!el.href)return;
-  var href=el.href;
-  if(href.indexOf('http://')===0||href.indexOf('https://')===0){
-    if(window.runtime&&window.runtime.BrowserOpenURL){
-      e.preventDefault();
-      e.stopPropagation();
-      window.runtime.BrowserOpenURL(href);
-    }
+  if(!isExternalURL(el.href))return;
+  e.preventDefault();
+  e.stopPropagation();
+  if(window.runtime&&window.runtime.BrowserOpenURL){
+    window.runtime.BrowserOpenURL(el.href);
   }
 },true);
 
 var origOpen=window.open;
 window.open=function(url){
-  if(url&&(typeof url==='string')&&(url.indexOf('http://')===0||url.indexOf('https://')===0)){
+  if(isExternalURL(url)){
     if(window.runtime&&window.runtime.BrowserOpenURL){
-      window.runtime.BrowserOpenURL(url);
+      window.runtime.BrowserOpenURL(new URL(url, window.location.href).href);
       return null;
     }
   }
