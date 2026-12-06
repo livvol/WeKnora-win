@@ -126,6 +126,11 @@ Section
     SetOutPath "$INSTDIR\migrations\sqlite"
     File /r "..\..\..\..\..\migrations\sqlite\*"
 
+    ; jieba 中文分词词典。gojieba 的默认词典路径编译时写死成构建机的 module cache
+    ; 路径，用户机器上不存在，启动即 panic；程序会在 exe 同目录的 dict\ 下找词典。
+    SetOutPath "$INSTDIR\dict"
+    File /r "..\..\..\..\..\dict\*"
+
     SetOutPath $INSTDIR
     ; An existing .env holds the user's endpoints, keys and storage settings.
     ; SetOverwrite off keeps it across upgrades instead of resetting it to the

@@ -193,6 +193,24 @@ jobs:
           echo "SQLITE3H_DIR=$INCDIR" >> "$GITHUB_ENV"
           echo "provided sqlite3.h at $INCDIR"
 
+      # gojieba 用 runtime.Caller 推导词典路径，编译后写死成构建机的 module cache
+      # 路径（C:/Users/runneradmin/...），用户机器上不存在，启动即 panic。这里把
+      # 词典从 module cache 拷到仓库根的 dict/，供安装器（project.nsi）和便携包带走。
+      - name: Provide jieba dictionaries
+        run: |
+          set -euo pipefail
+          go mod download github.com/yanyiwu/gojieba
+          GOJIEBA_DIR="$(cygpath -m "$(go list -m -f '{{.Dir}}' github.com/yanyiwu/gojieba)")"
+          rm -rf dict
+          mkdir -p dict
+          cp "${GOJIEBA_DIR}/deps/cppjieba/dict/jieba.dict.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/hmm_model.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/user.dict.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/idf.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/stop_words.utf8" dict/
+          test -f dict/jieba.dict.utf8
+          ls -lh dict
+
       - name: Test Windows desktop data migration and updater
         run: |
           set -euo pipefail
@@ -260,13 +278,14 @@ jobs:
           cp -r web "pkg/${NAME}/web"
           cp -r config "pkg/${NAME}/config"
           cp -r migrations/sqlite/. "pkg/${NAME}/migrations/sqlite/"
+          cp -r dict "pkg/${NAME}/dict"
           cp .env.lite.example "pkg/${NAME}/.env"
           cp docs/LITE.md "pkg/${NAME}/README.md"
           cp LICENSE THIRD_PARTY_NOTICES.md "pkg/${NAME}/"
 
           # 打包装前的硬检查：这四项缺任何一个都会导致"能装不能开"。
           for f in "WeKnora Lite.exe" "web/index.html" "config/config.yaml" \
-                   "migrations/sqlite/000000_init.up.sql" ".env"; do
+                   "migrations/sqlite/000000_init.up.sql" "dict/jieba.dict.utf8" ".env"; do
             if [ ! -e "pkg/${NAME}/${f}" ]; then
               echo "::error::missing ${f} in portable package"
               exit 1
@@ -361,6 +380,22 @@ jobs:
           echo "SQLITE3H_DIR=$INCDIR" >> "$GITHUB_ENV"
           echo "provided sqlite3.h at $INCDIR"
 
+      # 同 desktop job：gojieba 词典路径编译时写死成构建机路径，必须随包分发。
+      - name: Provide jieba dictionaries
+        run: |
+          set -euo pipefail
+          go mod download github.com/yanyiwu/gojieba
+          GOJIEBA_DIR="$(cygpath -m "$(go list -m -f '{{.Dir}}' github.com/yanyiwu/gojieba)")"
+          rm -rf dict
+          mkdir -p dict
+          cp "${GOJIEBA_DIR}/deps/cppjieba/dict/jieba.dict.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/hmm_model.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/user.dict.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/idf.utf8" \
+             "${GOJIEBA_DIR}/deps/cppjieba/dict/stop_words.utf8" dict/
+          test -f dict/jieba.dict.utf8
+          ls -lh dict
+
       - name: Build WeKnora-lite.exe
         run: |
           eval "$(./scripts/get_version.sh env)"
@@ -383,12 +418,13 @@ jobs:
           cp -r web "pkg/${NAME}/web"
           cp -r config "pkg/${NAME}/config"
           cp -r migrations/sqlite/. "pkg/${NAME}/migrations/sqlite/"
+          cp -r dict "pkg/${NAME}/dict"
           cp .env.lite.example "pkg/${NAME}/.env.lite"
           cp docs/LITE.md "pkg/${NAME}/README.md"
           cp LICENSE THIRD_PARTY_NOTICES.md "pkg/${NAME}/"
 
           for f in "WeKnora-lite.exe" "web/index.html" "config/config.yaml" \
-                   "migrations/sqlite/000000_init.up.sql" ".env.lite"; do
+                   "migrations/sqlite/000000_init.up.sql" "dict/jieba.dict.utf8" ".env.lite"; do
             if [ ! -e "pkg/${NAME}/${f}" ]; then
               echo "::error::missing ${f} in portable package"
               exit 1
@@ -456,6 +492,7 @@ jobs:
                   "config/config.yaml",
                   "config/prompt_templates",
                   "migrations/sqlite/000000_init.up.sql",
+                  "dict/jieba.dict.utf8",
                   ".env",
                   "README.md",
                   "LICENSE",
@@ -466,6 +503,7 @@ jobs:
                   "web/index.html",
                   "config/config.yaml",
                   "migrations/sqlite/000000_init.up.sql",
+                  "dict/jieba.dict.utf8",
                   ".env.lite",
                   "README.md",
                   "LICENSE",
@@ -590,6 +628,7 @@ jobs:
           - web\ 前端静态资源（缺了是白窗口）
           - config\ 配置与提示词模板
           - migrations\sqlite\ 首次启动的建表脚本
+          - dict\ 中文分词词典（缺了启动即崩溃）
           - .env / .env.lite 运行时配置
 
           ### 校验完整性（PowerShell）

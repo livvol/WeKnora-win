@@ -21,6 +21,7 @@
 | 应用内更新 | `cmd/desktop/update.go`、`cmd/desktop/update_installed_*.go` | `f9c66bbe1` `bb72fba98` `d94fe784d` `279aa829f` `650942a4f` `fe69eeed9` |
 | 数据目录设置 | `cmd/desktop/desktop_datadir*.go`、`app.go`、`prefs*.go`、`frontend/src/views/settings/components/DataDirectorySetting.vue` | `4893f9120` `650942a4f` `fe69eeed9` |
 | 文档与仓库杂项 | `README.md`、`README_CN.md`、`.gitignore`、`cmd/desktop/wails.json` | `cd711b146` `8d358bccb` `bb72fba98` |
+| jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`.github/workflows/release-windows.yml`、`cmd/desktop/build/windows/installer/project.nsi`、`.gitignore` | 【待补提交号】 |
 
 ## 1. 发布流水线
 
@@ -199,3 +200,31 @@
 
 撤销机器级设置：`git config --global --unset remote.origin.gh-resolved`。
 现在本机用的是机器级设置，`.git/config` 里不再写这条。
+
+## 11. jieba 词典随包分发（修复 Windows 启动 panic）
+
+### 问题
+
+`gojieba` 用 `runtime.Caller` 推导词典路径，编译后写死成构建机的 Go module cache 路径
+（`C:/Users/runneradmin/go/pkg/mod/github.com/yanyiwu/gojieba@v1.4.7/deps/cppjieba/dict/...`）。
+用户机器上没有这个目录，`internal/types` 的包初始化（`var Jieba = newJieba()`）直接 panic：
+`Dictionary file does not exist: C:/Users/runneradmin/...`，表现为“装完双击没反应”。
+
+上游的 `JIEBA_DICT_DIR`（PR #1627）只是给自部署用户的可选覆盖入口，不设置就退回默认路径，
+解决不了桌面安装包的默认启动问题。
+
+### 修复
+
+- `internal/types/jieba_cgo.go`：`JIEBA_DICT_DIR` 未设置时，先到 exe 同目录的 `dict\` 下找五个词典文件
+  （`jieba.dict.utf8` / `hmm_model.utf8` / `user.dict.utf8` / `idf.utf8` / `stop_words.utf8`），
+  齐全就用；否则退回 `gojieba.NewJieba()`（行为同上游，不影响 Linux/macOS 与显式 env 覆盖）。
+- `.github/workflows/release-windows.yml`：desktop / cli 两个 job 各加 “Provide jieba dictionaries” 步骤，
+  从 `go list -m -f '{{.Dir}}' github.com/yanyiwu/gojieba` 的 module cache 把词典拷到仓库根 `dict/`；
+  便携包 `cp -r dict` 一起带走；发布前校验 `dict/jieba.dict.utf8` 必须存在于 zip 内。
+- `cmd/desktop/build/windows/installer/project.nsi`：安装器额外安装 `dict\`，与 web/config/migrations/.env 并列。
+- `.gitignore`：`dict/` 是发版时生成物，不入库。
+
+### 回归点
+
+- 安装版 / 绿色版 / Web CLI 版启动不再 panic，能正常出界面。
+- 在无 Go、无 module cache 的干净 Windows 机器上，三种产物都能启动。
