@@ -1213,9 +1213,11 @@ const entityLinkLabels = computed(() => ({
 // a different origin should go to the system browser: the wails.localhost host
 // does not resolve outside the Wails webview.
 const isExternalLinkHref = (href: string): boolean => {
-  if (!href || (!href.startsWith('http://') && !href.startsWith('https://'))) return false;
+  if (!href) return false;
   try {
-    return new URL(href).origin !== window.location.origin;
+    const url = new URL(href.trim(), window.location.href);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    return url.origin !== window.location.origin;
   } catch {
     return false;
   }

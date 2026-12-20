@@ -142,7 +142,19 @@ cargo build --release --locked --manifest-path "$crate_dir/Cargo.toml" --target 
 # resolves to that day.
 strip_llvm_lto_sections() {
   local lib="$1"
-  command -v objdump >/dev/null 2>&1 && command -v objcopy >/dev/null 2>&1 || return 0
+  if ! command -v objdump >/dev/null 2>&1 || ! command -v objcopy >/dev/null 2>&1; then
+    # Windows GNU COFF archives carry .llvmbc sections the Go linker rejects, so
+    # the strip is mandatory there; other platforms link fine without this step.
+    case "$target" in
+      *windows-gnu*)
+        echo "error: objdump and objcopy (binutils) are required to strip .llvm* sections from the Windows archive" >&2
+        exit 1
+        ;;
+      *)
+        return 0
+        ;;
+    esac
+  fi
   local sections section
   # objdump 同时支持 ELF 与 COFF 归档（readelf 只看 ELF，Windows 的 COFF 归档读不出段，
   # 会误判为无需剥而把 .llvmbc 留给 Go 链接器）。

@@ -316,7 +316,9 @@ jobs:
 
           # 打包装前的硬检查：这四项缺任何一个都会导致"能装不能开"。
           for f in "WeKnora Lite.exe" "web/index.html" "config/config.yaml" \
-                   "migrations/sqlite/000000_init.up.sql" "dict/jieba.dict.utf8" ".env"; do
+                   "migrations/sqlite/000000_init.up.sql" \
+                   "dict/jieba.dict.utf8" "dict/hmm_model.utf8" "dict/user.dict.utf8" \
+                   "dict/idf.utf8" "dict/stop_words.utf8" ".env"; do
             if [ ! -e "pkg/${NAME}/${f}" ]; then
               echo "::error::missing ${f} in portable package"
               exit 1
@@ -486,7 +488,9 @@ jobs:
           cp LICENSE THIRD_PARTY_NOTICES.md "pkg/${NAME}/"
 
           for f in "WeKnora-lite.exe" "web/index.html" "config/config.yaml" \
-                   "migrations/sqlite/000000_init.up.sql" "dict/jieba.dict.utf8" ".env.lite"; do
+                   "migrations/sqlite/000000_init.up.sql" \
+                   "dict/jieba.dict.utf8" "dict/hmm_model.utf8" "dict/user.dict.utf8" \
+                   "dict/idf.utf8" "dict/stop_words.utf8" ".env.lite"; do
             if [ ! -e "pkg/${NAME}/${f}" ]; then
               echo "::error::missing ${f} in portable package"
               exit 1
@@ -555,6 +559,10 @@ jobs:
                   "config/prompt_templates",
                   "migrations/sqlite/000000_init.up.sql",
                   "dict/jieba.dict.utf8",
+                  "dict/hmm_model.utf8",
+                  "dict/user.dict.utf8",
+                  "dict/idf.utf8",
+                  "dict/stop_words.utf8",
                   ".env",
                   "README.md",
                   "LICENSE",
@@ -566,6 +574,10 @@ jobs:
                   "config/config.yaml",
                   "migrations/sqlite/000000_init.up.sql",
                   "dict/jieba.dict.utf8",
+                  "dict/hmm_model.utf8",
+                  "dict/user.dict.utf8",
+                  "dict/idf.utf8",
+                  "dict/stop_words.utf8",
                   ".env.lite",
                   "README.md",
                   "LICENSE",

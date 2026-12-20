@@ -154,9 +154,10 @@ window.addEventListener('mousedown',function(e){
 function isExternalURL(u){
   if(typeof u!=='string')return false;
   var s=u.trim();
-  if(s.indexOf('http://')!==0&&s.indexOf('https://')!==0)return false;
+  if(!s)return false;
   try{
     var url=new URL(s, window.location.href);
+    if(url.protocol!=='http:'&&url.protocol!=='https:')return false;
     return url.origin!==window.location.origin;
   }catch(_){return false;}
 }
@@ -177,7 +178,7 @@ var origOpen=window.open;
 window.open=function(url){
   if(isExternalURL(url)){
     if(window.runtime&&window.runtime.BrowserOpenURL){
-      window.runtime.BrowserOpenURL(new URL(url, window.location.href).href);
+      window.runtime.BrowserOpenURL(new URL(url.trim(), window.location.href).href);
       return null;
     }
   }

@@ -43,7 +43,7 @@ skills-lock.json
 web/
 
 # jieba 词典，发版时从 module cache 拷到仓库根，不入库
-dict/
+/dict/
 
 **/__pycache__
 /scripts/scale_dev_jobs.sh
