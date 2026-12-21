@@ -101,6 +101,12 @@ Section
 
     !insertmacro wails.webview2runtime
 
+    ; 关闭窗口只是隐藏到托盘，覆盖安装/静默更新时旧进程可能还在跑；先结束它，
+    ; 否则 wails.files 覆盖 exe 会因文件被占用而失败。进程不存在时 taskkill
+    ; 返回非零，忽略即可。
+    nsExec::Exec '"$SYSDIR\taskkill.exe" /IM "${PRODUCT_EXECUTABLE}" /F'
+    Pop $0
+
     SetOutPath $INSTDIR
 
     !insertmacro wails.files
@@ -165,6 +171,10 @@ SectionEnd
 
 Section "uninstall"
     !insertmacro wails.setShellContext
+
+    ; 托盘常驻时直接卸载会删不掉正在运行的 exe，先结束进程。
+    nsExec::Exec '"$SYSDIR\taskkill.exe" /IM "${PRODUCT_EXECUTABLE}" /F'
+    Pop $0
 
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
 

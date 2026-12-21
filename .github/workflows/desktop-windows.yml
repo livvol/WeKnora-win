@@ -1,0 +1,83 @@
+name: Desktop Windows
+
+# Windows-only desktop files (tray, installer tooling) and cgo dependencies
+# never compile in the upstream App workflow's ubuntu runner. This fork-only
+# workflow vets and tests cmd/desktop on windows-latest so they fail in PRs
+# instead of at release time. Paths are deliberately narrow (cmd/desktop is
+# already compiled on linux by app.yml's verify job).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cmd/desktop/**"
+      - "go.mod"
+      - "go.sum"
+      - "frontend/public/favicon.ico"
+      - ".github/workflows/desktop-windows.yml"
+  pull_request:
+    paths:
+      - "cmd/desktop/**"
+      - "go.mod"
+      - "go.sum"
+      - "frontend/public/favicon.ico"
+      - ".github/workflows/desktop-windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.26"
+  GOPROXY: https://proxy.golang.org,direct
+  CGO_ENABLED: "1"
+
+jobs:
+  desktop-windows:
+    name: Windows desktop vet and test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      # go.mod 的 cgo 依赖（sqlite-vec、DuckDB）只能在 Windows 原生编译；镜像一般
+      # 自带 msys2 gcc，缺了就补 mingw。与 release-windows.yml 的步骤保持一致。
+      - name: Ensure CGO toolchain (gcc)
+        run: |
+          if ! command -v gcc >/dev/null 2>&1; then
+            choco install mingw -y --no-progress
+            echo "C:/ProgramData/mingw64/mingw64/bin" >> "${GITHUB_PATH}"
+            export PATH="/c/ProgramData/mingw64/mingw64/bin:${PATH}"
+          fi
+          gcc --version | head -1
+
+      # sqlite-vec 的 cgo 以 -DSQLITE_CORE 编译并 #include "sqlite3.h"，仓库不自带；
+      # 拷一份 mattn/go-sqlite3 的合并头文件，做法同 release-windows.yml。
+      - name: Provide sqlite3.h for sqlite-vec cgo
+        run: |
+          set -euo pipefail
+          go mod download github.com/mattn/go-sqlite3
+          MATTN_DIR="$(cygpath -m "$(go list -m -f '{{.Dir}}' github.com/mattn/go-sqlite3)")"
+          INCDIR="$(cygpath -m "$RUNNER_TEMP")/sqlite3h"
+          mkdir -p "$INCDIR"
+          cp "$MATTN_DIR/sqlite3-binding.h" "$INCDIR/sqlite3.h"
+          echo "SQLITE3H_DIR=$INCDIR" >> "$GITHUB_ENV"
+
+      - name: Vet and test desktop package
+        run: |
+          set -euo pipefail
+          export CGO_CFLAGS="-I${SQLITE3H_DIR} -Wno-deprecated-declarations"
+          go vet -tags "desktop,sqlite_fts5" ./cmd/desktop
+          go test -tags "desktop,sqlite_fts5" ./cmd/desktop

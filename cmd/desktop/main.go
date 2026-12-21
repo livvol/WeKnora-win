@@ -200,6 +200,12 @@ func ensureDesktopLiteEdition() {
 }
 
 func main() {
+	// Windows: a second launch must not touch the database or start a backend;
+	// hand it to the running instance and leave.
+	if exitIfAlreadyRunning() {
+		return
+	}
+
 	ensureDesktopLiteEdition()
 
 	// For macOS .app bundle, the working directory is usually "/" or the MacOS folder.
@@ -327,6 +333,9 @@ func main() {
 			signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 			go func() {
 				<-signals
+				// Ctrl+C/SIGTERM is a quit, not a window close: do not let the tray
+				// turn Wails' shutdown into a window hide.
+				markDesktopQuit()
 				select {
 				case app.shutdownCh <- struct{}{}:
 				default:
@@ -408,8 +417,9 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Handler: proxy,
 		},
-		StartHidden: false, // Show window on startup
-		OnStartup:   app.startup,
+		StartHidden:   false, // Show window on startup
+		OnStartup:     app.startup,
+		OnBeforeClose: app.beforeClose,
 		OnDomReady: func(ctx context.Context) {
 			wailsruntime.WindowExecJS(ctx, wailsThemeSyncJS)
 			wailsruntime.WindowExecJS(ctx, dragHandlerJS)
@@ -434,6 +444,8 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 		},
+
+		SingleInstanceLock: singleInstanceLock(),
 	})
 	if err != nil {
 		println("Error:", err.Error())

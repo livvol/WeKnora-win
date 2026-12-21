@@ -23,6 +23,7 @@
 | 文档与仓库杂项 | `README.md`、`README_CN.md`、`.gitignore`、`cmd/desktop/wails.json` | `cd711b146` `8d358bccb` `bb72fba98` |
 | jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`.github/workflows/release-windows.yml`、`cmd/desktop/build/windows/installer/project.nsi`、`.gitignore` | `070eae49a` |
 | 桌面端外链拦截 | `cmd/desktop/main.go`、`frontend/src/views/chat/components/AgentStreamDisplay.vue` | `ad0a1037a` |
+| 最小化到托盘（Windows） | `cmd/desktop/tray_windows.go`、`tray_other.go`、`tray_state.go`、`tray_test.go`、`assets/tray.ico`、`main.go`、`app.go`、`update.go`、`build/windows/installer/project.nsi`、`go.mod`、`go.sum`、`.github/workflows/app.yml`、`.github/workflows/desktop-windows.yml`、`.github/workflows/release-windows.yml`、`THIRD_PARTY_NOTICES.md`、`licenses/systray-Apache-2.0.txt` | 未提交 |
 
 ## 1. 发布流水线
 
@@ -46,12 +47,14 @@
 - 构建时注入 `-X main.updateRepo=<owner>/<repo>`，否则应用内更新会去查上游 release。
 - 发布前校验 `VERSION` 与 tag 一致且为纯数字 `x.y.z`（NSIS 的 `VIProductVersion` 要求）。
 - 每个资产附一份 `<asset>.sha256`，供更新器在运行安装包前校验。
-- Release notes 在该 workflow 里用 heredoc 生成，中文，含「下载哪个 / 安装版 / 绿色版 / Web CLI / 目录必须包含的文件 / 数据位置 / 已知限制」。
+- Release notes 在该 workflow 里用 heredoc 生成，中文，含「下载哪个 / 桌面版通用行为 / 安装版 / 绿色版 / Web CLI / 目录必须包含的文件 / 数据位置 / 已知限制」。
 
 ### 1.2 `.github/workflows/app.yml`（`650942a4f`）
 
-- 触发路径增加 `scripts/sync-release.py`、`scripts/test_sync_release.py`、`cmd/desktop/build/windows/installer/project.nsi`。
+- 触发路径增加 `scripts/sync-release.py`、`scripts/test_sync_release.py`、`cmd/desktop/build/windows/installer/project.nsi`、`cmd/desktop/assets/**`、`frontend/public/favicon.ico`。
 - 新增步骤 `python3 scripts/test_sync_release.py`。
+- 没有新增 job：Windows 专属检查放在独立文件 `.github/workflows/desktop-windows.yml`（见 §1.4），
+  避免再往上游活跃的 `app.yml` 里塞 fork 专用块。
 
 ### 1.3 同步发版脚本
 
@@ -65,6 +68,14 @@
 6. 先 push `main`，再打 `win-v<ver>` tag 并 push，触发流水线。
 
 `scripts/test_sync_release.py` 用 mock 覆盖失败路径（不执行真 git 命令）。
+
+### 1.4 `.github/workflows/desktop-windows.yml`（新增）
+
+fork 专属 workflow，`windows-latest` 上跑 `go vet` + `go test -tags "desktop,sqlite_fts5" ./cmd/desktop`。
+Windows 专属文件（`tray_windows.go`、`desktop_datadir_windows.go`）和 cgo 依赖在 ubuntu 的
+`verify` job 里从不编译，这里让它们在 PR/push 阶段就过一遍，而不是拖到 `win-v*` 发版才发现。
+cgo 工具链与 `sqlite3.h` 的准备步骤和 `release-windows.yml` 一致；`paths` 只覆盖
+`cmd/desktop/**`、`go.mod`、`go.sum`、`frontend/public/favicon.ico` 和它自己，减少无关 Go 改动的 Windows 构建成本。
 
 ## 2. Windows 目录约定
 
@@ -159,15 +170,17 @@
 
 | 文件 | 为什么容易冲突 | 处理建议 |
 | --- | --- | --- |
-| `cmd/desktop/build/windows/installer/project.nsi` | 整个 `Section` 段落被改写，上游模板一升级就冲突 | 保留 fork 的 user 级安装 + 运行资源，逐段对照上游新增内容 |
-| `cmd/desktop/main.go` | `configureDesktopStorage` 加了 Windows 分支 | 保留 Windows 分支，macOS 部分跟随上游 |
-| `cmd/desktop/update.go` | 上游也有自更新逻辑 | 保留校验、sidecar 过滤、安装版判定，其余跟随上游 |
+| `cmd/desktop/build/windows/installer/project.nsi` | 整个 `Section` 段落被改写，上游模板一升级就冲突 | 保留 fork 的 user 级安装 + 运行资源，以及安装/卸载 Section 开头 `taskkill` 旧进程的两段 `nsExec::Exec`，逐段对照上游新增内容 |
+| `cmd/desktop/main.go` | `configureDesktopStorage` 加了 Windows 分支；`main()` 开头多一行 `exitIfAlreadyRunning()`，信号处理 goroutine 多一行 `markDesktopQuit()`，`wails.Run` 选项里多 `OnBeforeClose` 和末尾单独一组的 `SingleInstanceLock: singleInstanceLock()` | 保留 Windows 分支、单实例早测、信号退出标记、`OnBeforeClose` 与 `SingleInstanceLock`，macOS 部分跟随上游 |
+| `cmd/desktop/update.go` | 上游也有自更新逻辑 | 保留校验、sidecar 过滤、安装版判定、Windows 分支 `runtime.Quit` 前的 `markDesktopQuit()`，以及生成 `.bat` 里等待旧进程退出的循环（原为固定 `timeout /t 2`），其余跟随上游 |
 | `cmd/desktop/prefs.go` | 新增字段 + 原子写 | 字段只增不改，写入逻辑保留 fork 版本 |
 | `frontend/src/i18n/locales/*/settings.ts` | 上游会在同一对象里加键 | 只保留 `dataDirectory` 段，其余按上游 |
 | `cmd/desktop/prefs_test.go`、`cmd/desktop/desktop_env_test.go` | 上游测试按 macOS 写死路径，fork 改成跨平台 | 保留「宿主绝对路径」与两处 macOS 专用跳过 |
-| `.github/workflows/app.yml` | 触发路径与步骤列表 | 把 fork 增量重新加到上游列表里 |
+| `.github/workflows/app.yml` | 触发路径与步骤列表 | 把 fork 增量重新加到上游列表里（托盘相关的 Windows 检查在独立的 `desktop-windows.yml`，不要再塞回本文件） |
+| `cmd/desktop/app.go` | 上游会改 `startup`/`shutdown`；fork 在这里各有托盘调用，另有 §5 的绑定 | 保留 `startup` 里的 `startDesktopTray(ctx)` 和 `shutdown` 开头的 `stopDesktopTray()`，其余跟随上游 |
+| `go.mod`、`go.sum` | 上游几乎每次发版都增删依赖，与 fork 的 `github.com/energye/systray` 同处一个 require 块 | 保留 `github.com/energye/systray` 及 `go.sum` 对应两行（它的 `godbus/dbus/v5` 依赖上游已有），其余跟随上游；冲突解决后跑 `go mod tidy`，再用 `desktop-windows.yml` 确认 |
 
-`desktop_datadir*.go`、`desktop_layout.go`、`sync-release.py`、`release-windows.yml` 是新增文件，正常不会冲突。
+`desktop_datadir*.go`、`desktop_layout.go`、`tray_windows.go`、`tray_other.go`、`tray_state.go`、`tray_test.go`、`assets/tray.ico`、`sync-release.py`、`release-windows.yml`、`desktop-windows.yml`、`licenses/systray-Apache-2.0.txt` 是新增文件，正常不会冲突。
 
 ## 8. 发版后回归清单
 
@@ -179,6 +192,14 @@
 - [ ] 设置里改数据目录到其他盘，重启后库和上传文件都在，页面出现旧数据清理入口，点击后旧目录被清空。
 - [ ] 指向一个已有 `weknora.db` 的目录时，接管而不是覆盖。
 - [ ] 绿色版解压即用，`Check for Updates...` 打开 release 页面而不是静默安装。
+- [ ] 点窗口关闭按钮后窗口消失、托盘图标还在（图标是 WeKnora 图标，不是空白/默认图标）；左键/菜单「Show WeKnora Lite」能恢复窗口，最大化过的窗口恢复后仍最大化。
+- [ ] 托盘菜单「Quit WeKnora Lite」真正退出进程，内嵌后端一并停止（任务管理器里没有残留）。
+- [ ] 托盘常驻时点「检查更新」并应用，安装脚本能正常替换并重启（`markDesktopQuit` 生效）。
+- [ ] 窗口藏在托盘时再双击快捷方式：不出现第二个托盘图标/进程，原窗口恢复并置前；刚启动就立刻再点一次也不会出现第二个进程或迁移报错。
+- [ ] 托盘常驻时直接覆盖安装和直接卸载：旧进程被 installer/uninstaller 强制结束，安装/卸载完整成功（强制结束不删托盘图标，图标可能留到鼠标划过才消失）。
+- [ ] 托盘常驻时退出应用，通知区域图标立即消失（不靠鼠标划过才消失）。
+- [ ] 升级后自动重启的新进程正常起来（不会因为旧进程还没退完被单实例锁拦下）。
+- [ ] 无托盘的构建（macOS）关闭窗口行为不变。
 
 ## 9. 已知限制
 
@@ -188,6 +209,9 @@
 - 卸载保留用户数据，要彻底清理需手动删 `%LOCALAPPDATA%\WeKnora Lite`。
 - 改数据目录需要重启，不做运行时热搬。
 - 数据目录设置只在 Windows 提供。
+- 最小化到托盘只在 Windows 提供，macOS 关闭窗口仍是退出；托盘行为固定为「关闭即隐藏」，无设置开关。
+- 单实例锁只在 Windows 启用（`main()` 开头的早期互斥量 + Wails 内置的 `SingleInstanceLock`）：安装版、绿色版、`wails dev` 共用同一个 `UniqueId`，因此不能同时运行；开发时若已装应用在运行，`wails dev` 会把已装实例的窗口唤到前台然后自己退出。第二实例的命令行参数只用来唤醒已有窗口，不做转发。macOS/Linux 未启用。
+- 第二次启动若发生在首实例还没进入 Wails 消息循环的极短窗口内，第二进程仍会立即退出（不会等到首实例窗口出现后再唤醒）；首实例窗口会按正常启动流程自行显示。
 - 不自动跟进上游，同步和发版都由人触发。
 
 ## 10. 本机一次性设置
@@ -290,3 +314,60 @@ anydoc 是进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）
 
 - 桌面版 / CLI 版设置页「解析引擎」能看到 anydoc 可用，上传电子版 docx/xlsx/pptx 能本地解析。
 - 未加 `anydoc` 的既有构建（如 `go test -tags desktop,sqlite_fts5 ./cmd/desktop`）仍走 stub，不需归档。
+
+## 14. 最小化到托盘（Windows）
+
+关闭主窗口不再退出，而是隐藏到 Windows 通知区域；托盘菜单提供「Show WeKnora Lite」和
+「Quit WeKnora Lite」，左键单击/双击图标也能恢复窗口。没有设置开关，行为固定。
+
+### 改动
+
+- `cmd/desktop/tray_state.go`（新增）：`trayReady` / `trayQuitRequested` / `desktopCtx` 原子状态、
+  `shouldHideOnClose()`、`markDesktopQuit()`、`storeDesktopContext()` / `currentDesktopContext()`。
+  跨平台，因此能在现有 ubuntu CI 里覆盖状态机；Wails context 用 atomic 发布，避免托盘/第二实例
+  goroutine 无同步读取 `App.ctx`。
+- `cmd/desktop/tray_windows.go`（新增）：
+  - `exitIfAlreadyRunning()`（在 `main()` 最开头调用）：用独立命名互斥量
+    `WeKnoraLiteDesktop-early-instance` 提前判断是否已有实例，命中就按 Wails v2.12.0 的
+    `WM_COPYDATA` 协议（class `wails-app-weknora-lite-desktop-sic` / title `...-siw` /
+    `dwData=1542`）唤醒已有窗口后退出。不能提前占用 Wails 自己的互斥量，否则 Wails 会跳过创建
+    接收第二实例消息的隐藏窗口。这样第二进程不会打开 SQLite、跑迁移或抢端口。
+  - `singleInstanceLock()` 返回 Wails 的 `SingleInstanceLock`（`UniqueId` `weknora-lite-desktop`，
+    `OnSecondInstanceLaunch` 调 `showMainWindowFromTray`）；Wails 在 `wails.Run` 里再兜一层。
+  - `startDesktopTray`：发布 ctx；按 systray 的固定命名（md5(tray.ico)）删掉 `%TEMP%\systray_temp_icon_<md5>`
+    旧缓存（否则被中断留下的截断文件会让 `LoadImage` 永远失败、图标空白）；点击/双击回调在
+    `systray.Run` 之前注册；goroutine 里先 `runtime.LockOSThread()` 再 `systray.Run`，
+    `onExit` 关闭 `trayExited`。
+  - `onTrayReady`：`SetIcon` + `SetTooltip` + 两个菜单项，最后才置 `trayReady`。
+  - `beforeClose`（接 `OnBeforeClose`）：`shouldHideOnClose()` 为真时 `WindowHide` 并返回 true。
+  - 恢复窗口只用 `WindowShow`（已处理最小化并置前）；不叠 `WindowUnminimise`，后者发 `SC_RESTORE`
+    会把最大化窗口还原成普通尺寸，还会用跨线程 `SendMessage` 卡住托盘线程。
+  - `stopDesktopTray`：不再用 `trayReady` 守卫 `systray.Quit()`（图标在 `onTrayReady` 之前就已加入
+    通知区域，守卫会漏删）；等 `trayExited`（最多 500ms）后再删临时图标文件，避免留下幽灵图标。
+  - `go:embed assets/tray.ico`：拷自 `frontend/public/favicon.ico`（16x16 + 32x32 32bpp 的
+    BMP/DIB 帧；systray 用 `LR_DEFAULTSIZE` 加载 32px 再由系统缩放）。
+- `cmd/desktop/tray_other.go`（新增）：非 Windows 的空实现，`beforeClose` 返回 false 关闭即退出，
+  `exitIfAlreadyRunning` 返回 false，`singleInstanceLock` 返回 nil（不改 macOS 行为）。
+- `cmd/desktop/tray_test.go`（新增）：状态机（含 `markDesktopQuit()`）、ctx 发布、单实例锁只在 Windows
+  生效且 `UniqueId` 固定为 `weknora-lite-desktop`、`assets/tray.ico` 与
+  `frontend/public/favicon.ico` 字节一致且含 16/32px 32bpp BMP/DIB 帧（PNG 压缩帧会让
+  `LoadImage` 失败）。
+- `cmd/desktop/app.go`：`startup` 里 `startDesktopTray(ctx)`，`shutdown` 开头 `stopDesktopTray()`。
+- `cmd/desktop/main.go`：`main()` 开头 `if exitIfAlreadyRunning() { return }`；信号处理 goroutine
+  里 `markDesktopQuit()`（否则 `wails dev`/控制台构建按 Ctrl+C 会被 `beforeClose` 拦成隐藏窗口）；
+  `wails.Run` 选项加 `OnBeforeClose: app.beforeClose`，并在结构体末尾单独一组加
+  `SingleInstanceLock: singleInstanceLock()`（放末尾是为了 gofmt 不重排上面整段字段，减少与上游的 diff）。
+- `cmd/desktop/update.go`：Windows 更新分支 `runtime.Quit` 前调 `markDesktopQuit()`——`runtime.Quit`
+  也会走 `OnBeforeClose`，不标记的话更新会被托盘拦成「隐藏窗口」。生成的 `.bat` 把固定
+  `timeout /t 2` 换成最多 30 秒轮询等待旧 exe 退出再跑安装器（单实例锁启用后，旧进程若仍在，
+  新进程会被拦下并退出，更新后应用就起不来）。
+- `cmd/desktop/build/windows/installer/project.nsi`：安装 Section（`wails.files` 之前）和卸载
+  Section 开头各加一次 `nsExec::Exec '"$SYSDIR\taskkill.exe" /IM "${PRODUCT_EXECUTABLE}" /F'` + `Pop $0`。
+  关闭窗口只隐藏到托盘，旧进程可能仍在运行，否则覆盖安装/卸载删不掉 exe。
+- `go.mod` / `go.sum`：新增直接依赖 `github.com/energye/systray v1.0.3`（Apache-2.0）；它的
+  `godbus/dbus/v5` 依赖仓库里原本就有（indirect）。
+- `THIRD_PARTY_NOTICES.md`、`licenses/systray-Apache-2.0.txt`、`scripts/check-license-bundle.sh`：
+  补齐 systray 的 Apache-2.0 许可文本与 notice 条目，并把该文件纳入 bundle 非空检查。
+- `.github/workflows/release-windows.yml`：release notes 新增「桌面版通用行为（安装版 / 绿色版）」，
+  写明关闭隐藏到托盘、托盘/菜单 Quit 退出、单实例。
+- `.github/workflows/app.yml`、`.github/workflows/desktop-windows.yml`（新增）：见 §1.2、§1.4。

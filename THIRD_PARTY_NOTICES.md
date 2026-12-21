@@ -60,6 +60,17 @@ Windows installers place them next to the installed executable.
 - Copyright: 2019 Yusuke Inuzuka. Modifications by WeKnora: none.
 - Source: [upstream repository](https://github.com/yuin/goldmark/tree/v1.8.2).
 
+## energye/systray
+
+- Component: `github.com/energye/systray`, version `v1.0.3`.
+- Used by the Windows desktop build for the notification-area icon and menu
+  (close-to-tray). Not linked into the server, CLI or macOS builds.
+- License: Apache License 2.0, reproduced in
+  [`licenses/systray-Apache-2.0.txt`](licenses/systray-Apache-2.0.txt).
+- Copyright: 2014 Brave New Software Project, Inc. (getlantern/systray); fork
+  maintained by the energye/systray authors. Modifications by WeKnora: none.
+- Source: [upstream repository](https://github.com/energye/systray/tree/v1.0.3).
+
 ## Build-only component
 
 The Windows installer template in `cmd/desktop/build/windows/installer/project.nsi`

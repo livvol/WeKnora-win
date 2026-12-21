@@ -672,6 +672,13 @@ jobs:
           | WeKnora-lite_${VERSION}_windows_amd64.zip | Web CLI 版：命令行启动，浏览器访问 |
           | *.sha256 | 对应文件的 SHA-256 校验值 |
 
+          ### 桌面版通用行为（安装版 / 绿色版）
+
+          - 关闭窗口会隐藏到托盘（任务栏里不再显示该窗口）；左键单击托盘图标，或托盘菜单
+            Show WeKnora Lite，可恢复窗口。
+          - 真正退出：托盘右键菜单 Quit WeKnora Lite，或窗口菜单 WeKnora Lite → Quit。
+          - 单实例：重复启动只会唤醒已在运行的窗口；安装版和绿色版共用同一个单实例锁，不能同时运行。
+
           ### 安装版（推荐）
 
           双击 setup.exe 直接安装，**不需要管理员权限**：

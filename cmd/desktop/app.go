@@ -32,9 +32,11 @@ func NewApp() *App {
 // startup is called when the application starts.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	startDesktopTray(ctx)
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	stopDesktopTray()
 	select {
 	case a.shutdownCh <- struct{}{}:
 	default:

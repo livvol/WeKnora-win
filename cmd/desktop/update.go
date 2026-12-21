@@ -498,8 +498,18 @@ func applyUpdateAndRestart(ctx context.Context, savePath string) bool {
 			logger.Warnf(context.Background(), "Failed to get executable path: %v", err)
 			return false
 		}
+		exeName := filepath.Base(execPath)
 		scriptContent := fmt.Sprintf(`@echo off
-timeout /t 2 /nobreak
+set "EXE_NAME=%s"
+set /a tries=0
+:wait
+tasklist /FI "IMAGENAME eq %%EXE_NAME%%" 2>nul | find /I "%%EXE_NAME%%" >nul
+if errorlevel 1 goto install
+set /a tries+=1
+if %%tries%% GEQ 30 goto install
+timeout /t 1 /nobreak >nul
+goto wait
+:install
 start /wait "" "%s" /S
 if errorlevel 1 (
   echo Update installation failed. The verified installer was kept at "%s".
@@ -510,7 +520,7 @@ if errorlevel 1 (
 del "%s"
 start "" "%s"
 del "%%~f0"
-`, savePath, savePath, execPath, savePath, execPath)
+`, exeName, savePath, savePath, execPath, savePath, execPath)
 		if err := os.WriteFile(scriptPath, []byte(scriptContent), 0755); err != nil {
 			_ = os.Remove(scriptPath)
 			logger.Warnf(context.Background(), "Failed to write update script: %v", err)
@@ -523,6 +533,8 @@ del "%%~f0"
 			logger.Warnf(context.Background(), "Failed to start update script: %v", err)
 			return false
 		}
+		// runtime.Quit runs OnBeforeClose; let the close through despite the tray.
+		markDesktopQuit()
 		wailsruntime.Quit(ctx)
 
 	} else if runtime.GOOS == "darwin" {

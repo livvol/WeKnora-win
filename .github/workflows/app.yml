@@ -42,6 +42,8 @@ on:
       - "scripts/sync-release.py"
       - "scripts/test_sync_release.py"
       - "cmd/desktop/build/windows/installer/project.nsi"
+      - "cmd/desktop/assets/**"
+      - "frontend/public/favicon.ico"
       - ".github/workflows/app.yml"
   pull_request:
     paths:
@@ -80,6 +82,8 @@ on:
       - "scripts/sync-release.py"
       - "scripts/test_sync_release.py"
       - "cmd/desktop/build/windows/installer/project.nsi"
+      - "cmd/desktop/assets/**"
+      - "frontend/public/favicon.ico"
       - ".github/workflows/app.yml"
   workflow_dispatch:
 
