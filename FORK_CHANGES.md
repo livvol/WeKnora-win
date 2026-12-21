@@ -154,11 +154,14 @@
 - [ ] 四个 job 全绿，Release 里 6 个资产齐全（setup.exe、桌面 zip、CLI zip，各带 `.sha256`）。
 - [ ] 安装 setup.exe 不弹 UAC，装到 `%LOCALAPPDATA%\Programs\WeKnora Lite`，快捷方式建好。
 - [ ] 首次启动出界面（不是白窗口），About 版本号等于 `VERSION`，`%LOCALAPPDATA%\WeKnora Lite\data\weknora.db` 生成。
+- [ ] 三种产物（安装版 / 绿色版 / Web CLI）在没装 Go、没有 module cache 的干净 Windows 机器上都能启动（词典随包，不 panic）。
 - [ ] 改过 `.env` 后覆盖安装，内容仍在。
 - [ ] 「设置 → 应用」里能看到卸载项；卸载后数据目录保留。
 - [ ] 设置里改数据目录到其他盘，重启后库和上传文件都在，页面出现旧数据清理入口，点击后旧目录被清空。
 - [ ] 指向一个已有 `weknora.db` 的目录时，接管而不是覆盖。
 - [ ] 绿色版解压即用，`Check for Updates...` 打开 release 页面而不是静默安装。
+- [ ] 设置页「解析引擎」里 anydoc 可用，上传电子版 docx/xlsx/pptx 能本地解析（桌面版与 CLI 版）。
+- [ ] 桌面端 `href="#"`、相对路径、`/platform/...` 同源链接在 webview 内处理；聊天消息 / wiki 抽屉里的外部网页引用仍打开系统浏览器。
 - [ ] 点窗口关闭按钮后窗口消失、托盘图标还在（图标是 WeKnora 图标，不是空白/默认图标）；左键/菜单「Show WeKnora Lite」能恢复窗口，最大化过的窗口恢复后仍最大化。
 - [ ] 托盘菜单「Quit WeKnora Lite」真正退出进程，内嵌后端一并停止（任务管理器里没有残留）。
 - [ ] 托盘常驻时点「检查更新」并应用，安装脚本能正常替换并重启（`markDesktopQuit` 生效）。
@@ -216,11 +219,6 @@
 - `cmd/desktop/build/windows/installer/project.nsi`：安装器额外安装 `dict\`，与 web/config/migrations/.env 并列。
 - `.gitignore`：`dict/` 是发版时生成物，不入库。
 
-### 回归点
-
-- 安装版 / 绿色版 / Web CLI 版启动不再 panic，能正常出界面。
-- 在无 Go、无 module cache 的干净 Windows 机器上，三种产物都能启动。
-
 ## 12. 桌面端外链拦截只识别跨源链接（修复「去配置」跳系统浏览器）
 
 ### 问题
@@ -239,11 +237,6 @@ Wails webview 内可解析，系统浏览器打不开。典型表现：智能体
   `window.open` 覆盖逻辑同步收紧。
 - `frontend/src/views/chat/components/AgentStreamDisplay.vue`：增加 `isExternalLinkHref()`，
   `handleWikiDrawerClick` 与 `onRootClick` 改用跨源判断。
-
-### 回归点
-
-- 桌面端点击 `href="#"`、相对路径、`/platform/...` 同源链接在 webview 内正常处理。
-- 聊天消息 / wiki 抽屉里的外部网页引用仍打开系统浏览器。
 
 ## 13. Windows 发行包启用 anydoc 解析引擎
 
@@ -266,6 +259,7 @@ anydoc 是进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）
   build tag 加上 `anydoc`（`desktop,sqlite_fts5,anydoc` / `sqlite_fts5,anydoc`）；并用
   `actions/cache@v4` 缓存 `~/.cargo/registry`、`~/.cargo/git`、`third_party/anydoc-go/target`
   （key 取 Cargo.lock/Cargo.toml/构建脚本哈希，rustc 版本变化时按 fingerprint 自动重建）。
+- 未加 `anydoc` 的构建（如 `go test -tags desktop,sqlite_fts5 ./cmd/desktop`）仍走 stub，不需要 Rust 归档。
 
 ### 已知风险 / 待验证
 
@@ -276,11 +270,6 @@ anydoc 是进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）
   `strip_llvm_lto_sections` 原用 readelf 探测段，只认 ELF、读不出 Windows 的 COFF 归档，
   已改为 objdump（同时支持 ELF/COFF），用 objcopy 整体剥掉 `.llvm*` 段，本机已验证通过。
 - 首次验证以 workflow_dispatch 跑一次 `release-windows.yml`，观察 Rust 编译与最终链接是否通过。
-
-### 回归点
-
-- 桌面版 / CLI 版设置页「解析引擎」能看到 anydoc 可用，上传电子版 docx/xlsx/pptx 能本地解析。
-- 未加 `anydoc` 的既有构建（如 `go test -tags desktop,sqlite_fts5 ./cmd/desktop`）仍走 stub，不需归档。
 
 ## 14. 最小化到托盘（Windows）
 
@@ -337,4 +326,3 @@ anydoc 是进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）
   补齐 systray 的 Apache-2.0 许可文本与 notice 条目，并把该文件纳入 bundle 非空检查。
 - `.github/workflows/release-windows.yml`：release notes 新增「桌面版通用行为（安装版 / 绿色版）」，
   写明关闭隐藏到托盘、托盘/菜单 Quit 退出、单实例。
-- `.github/workflows/app.yml`、`.github/workflows/desktop-windows.yml`（新增）：见 §1。
