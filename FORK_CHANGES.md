@@ -23,7 +23,7 @@
 | 文档与仓库杂项 | `README.md`、`README_CN.md`、`.gitignore`、`cmd/desktop/wails.json` | `cd711b146` `8d358bccb` `bb72fba98` |
 | jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`.github/workflows/release-windows.yml`、`cmd/desktop/build/windows/installer/project.nsi`、`.gitignore` | `070eae49a` |
 | 桌面端外链拦截 | `cmd/desktop/main.go`、`frontend/src/views/chat/components/AgentStreamDisplay.vue` | `ad0a1037a` |
-| 最小化到托盘（Windows） | `cmd/desktop/tray_windows.go`、`tray_other.go`、`tray_state.go`、`tray_test.go`、`assets/tray.ico`、`main.go`、`app.go`、`update.go`、`build/windows/installer/project.nsi`、`go.mod`、`go.sum`、`.github/workflows/app.yml`、`.github/workflows/desktop-windows.yml`、`.github/workflows/release-windows.yml`、`THIRD_PARTY_NOTICES.md`、`licenses/systray-Apache-2.0.txt` | 未提交 |
+| 最小化到托盘（Windows） | `cmd/desktop/tray_windows.go`、`tray_other.go`、`tray_state.go`、`tray_test.go`、`assets/tray.ico`、`main.go`、`app.go`、`update.go`、`build/windows/installer/project.nsi`、`go.mod`、`go.sum`、`.github/workflows/app.yml`、`.github/workflows/desktop-windows.yml`、`.github/workflows/release-windows.yml`、`THIRD_PARTY_NOTICES.md`、`licenses/systray-Apache-2.0.txt` | `d98882e2e` |
 
 ## 1. 发布流水线
 
