@@ -1367,10 +1367,11 @@ export default {
     dataDirectory: {
       title: '데이터 디렉터리',
       description: '데이터베이스와 업로드한 파일은 기본으로 시스템 드라이브에 저장됩니다. 공간이 부족하면 라이브러리 전체를 다른 드라이브로 옮길 수 있습니다. 다시 시작하면 복사되며, 이전 데이터는 삭제할 때까지 남습니다.',
-      database: '데이터베이스 디렉터리',
+      database: '데이터베이스 파일',
       files: '업로드 파일 디렉터리',
       newDirectory: '새 디렉터리',
-      defaultLabel: '기본 디렉터리',
+      defaultLabel: '기본 데이터베이스 파일',
+      defaultFiles: '기본 업로드 디렉터리',
       pendingRestart: '다시 시작할 때 데이터를 새 디렉터리로 복사합니다.',
       errorPrefix: '이전 디렉터리에서 실행 중입니다: ',
       change: '디렉터리 변경…',

@@ -845,10 +845,11 @@ export default {
     dataDirectory: {
       title: 'Data directory',
       description: 'The database and uploaded files live on the system drive by default. If that drive runs short on space, move the whole library to another disk: a restart copies it over, and the old copy stays until you delete it.',
-      database: 'Database directory',
+      database: 'Database file',
       files: 'Uploads directory',
       newDirectory: 'New directory',
-      defaultLabel: 'Default directory',
+      defaultLabel: 'Default database file',
+      defaultFiles: 'Default uploads directory',
       pendingRestart: 'The library is copied to the new directory at the next restart.',
       errorPrefix: 'Still running from the previous directory: ',
       change: 'Change directory…',

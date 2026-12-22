@@ -43,16 +43,18 @@ type desktopDataLayout struct {
 
 // desktopDataDirState is the settings page's data-directory snapshot.
 type desktopDataDirState struct {
-	Supported      bool
-	Preference     string
-	ActiveDir      string
-	ActiveFilesDir string
-	DefaultDir     string
-	PendingRestart bool
-	LegacyDirs     []string
-	LegacyBytes    int64
-	CanClean       bool
-	Error          string
+	Supported       bool
+	Preference      string
+	ActiveDir       string
+	ActiveDBPath    string
+	ActiveFilesDir  string
+	DefaultDBPath   string
+	DefaultFilesDir string
+	PendingRestart  bool
+	LegacyDirs      []string
+	LegacyBytes     int64
+	CanClean        bool
+	Error           string
 }
 
 // desktopDataMigration is the bookkeeping of one successful copy.
@@ -558,6 +560,7 @@ func loadDesktopDataDirState() (desktopDataDirState, error) {
 		state.PendingRestart = !sameDesktopDataLayout(desired, active)
 	}
 	if active.DBPath != "" {
+		state.ActiveDBPath = active.DBPath
 		state.ActiveDir = filepath.Dir(active.DBPath)
 	}
 	state.ActiveFilesDir = active.FilesDir
@@ -565,9 +568,8 @@ func loadDesktopDataDirState() (desktopDataDirState, error) {
 	if err != nil {
 		return state, err
 	}
-	if def.DBPath != "" {
-		state.DefaultDir = filepath.Dir(def.DBPath)
-	}
+	state.DefaultDBPath = def.DBPath
+	state.DefaultFilesDir = def.FilesDir
 	// Deleting the old copy is the last step of a migration, and it is only
 	// offered when the new location is a fixed disk: a library on a USB stick
 	// can disappear, and then the leftovers are the only copy.

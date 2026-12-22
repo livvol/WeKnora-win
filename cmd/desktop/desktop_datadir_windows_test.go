@@ -453,7 +453,8 @@ func TestDefaultDataDirLabelIgnoresActiveEnvironmentOverride(t *testing.T) {
 	t.Setenv("DB_PATH", filepath.Join(t.TempDir(), "custom", "library.db"))
 	state, err := loadDesktopDataDirState()
 	require.NoError(t, err)
-	require.Equal(t, filepath.Dir(def.DBPath), state.DefaultDir)
+	require.Equal(t, def.DBPath, state.DefaultDBPath)
+	require.Equal(t, def.FilesDir, state.DefaultFilesDir)
 }
 
 func TestLoadDesktopDataDirStateReportsDesiredLayoutError(t *testing.T) {

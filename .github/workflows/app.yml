@@ -12,6 +12,7 @@ on:
       - "!client/**"
       - "!docreader/**"
       - "!third_party/anydoc-go/**"
+      - "!third_party/go-webview2/**"
       - "go.mod"
       - "go.sum"
       - "Makefile"
@@ -52,6 +53,7 @@ on:
       - "!client/**"
       - "!docreader/**"
       - "!third_party/anydoc-go/**"
+      - "!third_party/go-webview2/**"
       - "go.mod"
       - "go.sum"
       - "Makefile"
@@ -166,7 +168,7 @@ jobs:
             diff_range="$base..$GITHUB_SHA"
           fi
           unformatted=$(
-            git diff --name-only --diff-filter=ACMR -z "$diff_range" -- '*.go' ':!cli/**' |
+            git diff --name-only --diff-filter=ACMR -z "$diff_range" -- '*.go' ':!cli/**' ':!third_party/go-webview2/**' |
               xargs -0 -r gofmt -l
           )
           if [ -n "$unformatted" ]; then

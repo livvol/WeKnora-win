@@ -11,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "cmd/desktop/**"
+      - "third_party/go-webview2/**"
       - "go.mod"
       - "go.sum"
       - "frontend/public/favicon.ico"
@@ -18,6 +19,7 @@ on:
   pull_request:
     paths:
       - "cmd/desktop/**"
+      - "third_party/go-webview2/**"
       - "go.mod"
       - "go.sum"
       - "frontend/public/favicon.ico"

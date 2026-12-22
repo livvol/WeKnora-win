@@ -845,10 +845,11 @@ export default {
     dataDirectory: {
       title: 'データディレクトリ',
       description: 'データベースとアップロードされたファイルは既定でシステムドライブに保存されます。空き容量が足りない場合は、ライブラリ全体を別のドライブへ移動できます。再起動後にコピーされ、古いデータは削除するまで残ります。',
-      database: 'データベースディレクトリ',
+      database: 'データベースファイル',
       files: 'アップロードファイルディレクトリ',
       newDirectory: '新しいディレクトリ',
-      defaultLabel: '既定のディレクトリ',
+      defaultLabel: '既定のデータベースファイル',
+      defaultFiles: '既定のアップロードディレクトリ',
       pendingRestart: '次回の再起動時にデータを新しいディレクトリへコピーします。',
       errorPrefix: '以前のディレクトリで動作しています: ',
       change: 'ディレクトリを変更…',

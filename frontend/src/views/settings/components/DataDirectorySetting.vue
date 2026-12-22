@@ -6,14 +6,18 @@
 
       <dl class="paths">
         <dt>{{ $t('settings.dataDirectory.database') }}</dt>
-        <dd><code>{{ activeDir }}</code></dd>
+        <dd><code>{{ activeDbPath }}</code></dd>
         <dt>{{ $t('settings.dataDirectory.files') }}</dt>
         <dd><code>{{ activeFilesDir }}</code></dd>
-        <template v-if="preference">
+        <template v-if="preference && pendingRestart">
           <dt>{{ $t('settings.dataDirectory.newDirectory') }}</dt>
           <dd><code>{{ preference }}</code></dd>
+        </template>
+        <template v-if="preference">
           <dt>{{ $t('settings.dataDirectory.defaultLabel') }}</dt>
-          <dd><code>{{ defaultDir }}</code></dd>
+          <dd><code>{{ defaultDbPath }}</code></dd>
+          <dt>{{ $t('settings.dataDirectory.defaultFiles') }}</dt>
+          <dd><code>{{ defaultFilesDir }}</code></dd>
         </template>
       </dl>
 
@@ -68,9 +72,10 @@ const { t, te } = useI18n()
 
 const supported = ref(false)
 const preference = ref('')
-const activeDir = ref('')
+const activeDbPath = ref('')
 const activeFilesDir = ref('')
-const defaultDir = ref('')
+const defaultDbPath = ref('')
+const defaultFilesDir = ref('')
 const pendingRestart = ref(false)
 const error = ref('')
 const loadError = ref('')
@@ -100,9 +105,10 @@ async function refresh() {
     supported.value = state.Supported
     if (!state.Supported) return
     preference.value = state.Preference
-    activeDir.value = state.ActiveDir
+    activeDbPath.value = state.ActiveDBPath
     activeFilesDir.value = state.ActiveFilesDir
-    defaultDir.value = state.DefaultDir
+    defaultDbPath.value = state.DefaultDBPath
+    defaultFilesDir.value = state.DefaultFilesDir
     pendingRestart.value = state.PendingRestart
     error.value = state.Error
     legacyDirs.value = state.LegacyDirs || []

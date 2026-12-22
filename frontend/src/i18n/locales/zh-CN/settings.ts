@@ -1367,10 +1367,11 @@ export default {
     dataDirectory: {
       title: '数据目录',
       description: '数据库和上传的文件默认放在系统盘上。如果系统盘空间不够，可以把整个知识库换到别的磁盘：重启后会自动复制过去，旧数据会保留到你确认删除为止。',
-      database: '数据库目录',
+      database: '数据库文件',
       files: '上传文件目录',
       newDirectory: '新目录',
-      defaultLabel: '默认目录',
+      defaultLabel: '默认数据库文件',
+      defaultFiles: '默认上传文件目录',
       pendingRestart: '重启应用后会把数据复制到新目录。',
       errorPrefix: '当前仍在原目录运行：',
       change: '更改目录…',

@@ -365,3 +365,8 @@ replace go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelg
 // The anydoc Go bindings are not published yet (firecrawl/anydoc#30 is still
 // open), so they are vendored. Drop this replace once upstream tags go/vX.Y.Z.
 replace github.com/firecrawl/anydoc/go => ./third_party/anydoc-go
+
+// Patched: Focus() must not os.Exit(1) when a native file dialog holds the
+// owner window disabled (wailsapp/wails#6745). Remove this replace and
+// third_party/go-webview2 once Wails ships the upstream fix (#6748).
+replace github.com/wailsapp/go-webview2 => ./third_party/go-webview2

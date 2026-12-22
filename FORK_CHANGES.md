@@ -17,7 +17,7 @@
 | --- | --- |
 | 发布流水线 | `.github/workflows/release-windows.yml`、`.github/workflows/app.yml`、`.github/workflows/desktop-windows.yml` |
 | 同步发版脚本 | `scripts/sync-release.py`、`scripts/test_sync_release.py` |
-| Windows 目录约定 | `cmd/desktop/desktop_layout.go`、`cmd/desktop/main.go` |
+| Windows 目录约定 | `cmd/desktop/desktop_layout.go`、`cmd/desktop/main.go`、`cmd/desktop/desktop_logging.go` |
 | 安装器 | `cmd/desktop/build/windows/installer/project.nsi` |
 | 应用内更新 | `cmd/desktop/update.go`、`cmd/desktop/update_installed_*.go` |
 | 数据目录设置 | `cmd/desktop/desktop_datadir*.go`、`app.go`、`prefs*.go`、`frontend/src/views/settings/components/DataDirectorySetting.vue` |
@@ -25,6 +25,8 @@
 | jieba 词典随包分发 | `internal/types/jieba_cgo.go`、`release-windows.yml`、`project.nsi`、`.gitignore` |
 | 桌面端外链拦截 | `cmd/desktop/main.go`、`frontend/src/views/chat/components/AgentStreamDisplay.vue` |
 | anydoc 解析引擎 | `scripts/build-anydoc-lib.sh`、`third_party/anydoc-go/anydoc.go`、`release-windows.yml` |
+| IM 附件完整性校验 | `internal/im/attachment_integrity.go`、`internal/im/attachment_document.go`、`internal/im/wechat/attachment_verify.go`、`internal/im/wechat/adapter.go`、`internal/im/wechat/crypto.go`、`internal/im/wechat/longpoll.go`、`internal/im/service.go`、`internal/im/wechat/attachment_integrity_test.go` |
+| Windows 文件框闪退 | `third_party/go-webview2/pkg/edge/chromium.go`、`go.mod`、licenses/go-webview2-MIT.txt、THIRD_PARTY_NOTICES.md |
 | 最小化到托盘（Windows） | `cmd/desktop/tray_state.go`、`tray_windows.go`、`tray_other.go`、`tray_test.go`、`cmd/desktop/assets/tray.ico`、`main.go`、`app.go`、`update.go`、`project.nsi`、`go.mod`、`go.sum`、`app.yml`、`release-windows.yml`、`THIRD_PARTY_NOTICES.md`、`licenses/systray-Apache-2.0.txt` |
 
 ## 1. 发布流水线
@@ -32,7 +34,7 @@
 | 文件 | 偏离上游 | 为什么 |
 | --- | --- | --- |
 | `.github/workflows/release-windows.yml`（新增） | 推 `win-v*` tag 触发，或在 Actions 页手填同一 tag 重发（资产 `--clobber` 覆盖）。`meta`（ubuntu）解析并校验 tag → `desktop` / `cli`（windows-latest）产出 6 个资产 → `release`（ubuntu）复核内容与 sha256 后发布 | 上游 `release-lite.yml` 只能手动触发，且打包脚本不带 Windows 运行资源 |
-| `.github/workflows/desktop-windows.yml`（新增） | windows-latest 上 `go vet` + `go test -tags "desktop,sqlite_fts5" ./cmd/desktop`；`paths` 覆盖 `cmd/desktop/**`、`go.mod`、`go.sum`、`frontend/public/favicon.ico` 和它自己。cgo 与 `sqlite3.h` 的准备步骤同 `release-windows.yml` | Windows 专属文件（`tray_windows.go`、`desktop_datadir_windows.go`）和 cgo 依赖在 ubuntu 的 `verify` job 里从不编译，否则要等 `win-v*` 发版才发现 |
+| `.github/workflows/desktop-windows.yml`（新增） | windows-latest 上 `go vet` + `go test -tags "desktop,sqlite_fts5" ./cmd/desktop`；`paths` 覆盖 `cmd/desktop/**`、`third_party/go-webview2/**`、`go.mod`、`go.sum`、`frontend/public/favicon.ico` 和它自己。cgo 与 `sqlite3.h` 的准备步骤同 `release-windows.yml` | Windows 专属文件（`tray_windows.go`、`desktop_datadir_windows.go`）和 cgo 依赖在 ubuntu 的 `verify` job 里从不编译，否则要等 `win-v*` 发版才发现 |
 | `.github/workflows/app.yml` | 触发路径增加 `scripts/sync-release.py`、`scripts/test_sync_release.py`、`project.nsi`、`cmd/desktop/assets/**`、`frontend/public/favicon.ico`；新增步骤 `python3 scripts/test_sync_release.py` | 上游活跃文件，只加最小增量；Windows 专属检查放独立文件，不要再塞回这里 |
 | `scripts/sync-release.py` | 检查在 `main`、工作区干净、有 `upstream`（没有就加）→ `git fetch upstream` + `git merge upstream/main`，有冲突就停下等人解决后重跑 → 写 `VERSION`（带参数就写，不带读现值，必须是纯数字 `x.y.z`）→ 同步 `wails.json` 的 `info.productVersion`（仅不等时改写，保留原行尾）→ 有改动才提交 `chore: bump version to <ver>` → 先 push `main`，再打并 push `win-v<ver>` | 一条命令走完「合上游到出 tag」；无改动时不提交，否则 `git commit` 返回非零会被当成致命错误 |
 | `scripts/test_sync_release.py` | mock 覆盖失败路径，不执行真 git 命令 | 发版脚本写错代价高 |
@@ -103,7 +105,8 @@
 
 ### 后端
 
-- `cmd/desktop/desktop_datadir.go`：布局解析、目录校验、迁移拷贝、清单式清理。
+- `cmd/desktop/desktop_datadir.go`：布局解析、目录校验、迁移拷贝、清单式清理；状态快照额外带
+  `ActiveDBPath`、`DefaultDBPath`、`DefaultFilesDir`，页面能直接显示完整的数据库文件与默认上传目录。
   - 迁移在启动时、打开数据库之前执行，SQLite 不能在连接活跃时搬家。
   - 每个文件先写 `.wk-copy` 再校验（数据库比 SHA-256，上传目录比文件数与总字节），通过后 rename 就位。
   - 失败回滚本次写入的部分，继续用旧目录；目标目录已有 `weknora.db` 时直接接管，不覆盖。
@@ -117,8 +120,9 @@
 
 ### 前端
 
-- `frontend/src/views/settings/components/DataDirectorySetting.vue`：展示当前库路径、新目录、默认目录、
-  待重启提示、迁移后旧数据清理入口。目录校验失败时 Go 侧返回的是错误码
+- `frontend/src/views/settings/components/DataDirectorySetting.vue`：展示当前数据库文件、上传文件目录、
+  待重启提示、迁移后旧数据清理入口；新目录只在尚未生效（`PendingRestart`）时显示，避免和当前数据库目录重复；
+  默认位置同时列出默认数据库文件与默认上传文件目录（默认布局这两处并不在同一目录）。目录校验失败时 Go 侧返回的是错误码
   （`required`、`networkShare`、`programDir` 等），组件把它映射成 `settings.dataDirectory.errors.<code>`，
   映射不到时原样显示详情（迁移类错误走这条）。
 - `frontend/src/views/settings/GeneralSettings.vue`：在 Lite 模式下挂载。
@@ -326,3 +330,48 @@ anydoc 是进程内 Office 解析引擎（Rust 静态库 + `anydoc` build tag）
   补齐 systray 的 Apache-2.0 许可文本与 notice 条目，并把该文件纳入 bundle 非空检查。
 - `.github/workflows/release-windows.yml`：release notes 新增「桌面版通用行为（安装版 / 绿色版）」，
   写明关闭隐藏到托盘、托盘/菜单 Quit 退出、单实例。
+
+## 15. IM 附件完整性校验与桌面端解析
+
+- 新增 fork 文件 `internal/im/attachment_integrity.go`、`attachment_document.go`、`internal/im/wechat/attachment_verify.go`、
+  `internal/im/wechat/attachment_integrity_test.go`：校验、提示与桌面端解析逻辑放在新文件里，上游文件只保留调用点改动，便于后续合并。
+- `internal/im/wechat/longpoll.go` / `adapter.go` / `crypto.go`（上游文件，fork 修复）：
+  - `file_item.md5` 与 `len` 纳入 `IncomingMessage`，解密后校验明文长度与 MD5；两项只在平台下发时生效，缺失则跳过
+    （图片消息两者都没有，只剩 PKCS#7 padding 校验兜底）。PKCS#7 padding 非法直接报错，不再静默接受错误密钥解出的乱码。
+  - 校验失败统一返回 `im.ErrAttachmentCorrupt`，`internal/im/service.go` 给用户明确提示（文案不点名具体平台），且不会把坏文件写入知识库。
+    触发场景是微信 iLink CDN 对重复文件复用旧密文但下发新的随机 `aes_key`（Tencent/openclaw-weixin#193），
+    客户端无法解密，只能拒绝并提示改名/重新保存后重发。
+- `internal/im/service.go` / `internal/im/attachment_document.go`：IM 附件解析改走 `docparser.NewReader` 的引擎选择
+  （`types.DefaultParserEngine`，并把选中的引擎写进 `ReadRequest.ParserEngine`），docx/xlsx/pptx 等在桌面版走进程内 anydoc。
+  首次解析失败（含返回 `result.Error`）或没有结果时按引擎回退：非 anydoc 引擎回退 anydoc（任何 anydoc 支持的格式，含 PDF），
+  anydoc 引擎回退已连接的 docreader（保持服务端版本在 anydoc 拒绝文件时的原有解析能力）；多次尝试的错误用 `errors.Join` 保留分类。
+  这套 anydoc 回退目前只在 IM 路径有，网页对话和知识库入库仍是原逻辑。此前直接调用 gRPC `DocumentReader`，
+  桌面版没有 docreader 服务，所有非 simple 格式在 IM 里必然解析失败。
+
+## 16. Windows 文件选择框闪退（Wails go-webview2 focus）
+
+- 现象：Windows 11 + WebView2 `159.x` 下，知识库点击上传文件/文件夹，选完文件或文件框关闭后桌面进程直接退出。
+- 根因：Wails v2.12.0 依赖的 `go-webview2 v1.0.22` 在 `Chromium.Focus()` 中把
+  `ICoreWebView2Controller.MoveFocus` 的失败交给 `errorCallback`，后者直接 `os.Exit(1)`。
+  原生文件框会先禁用宿主窗口，Windows 可能在窗口重新启用前投递 `WM_SETFOCUS`，WebView2 以
+  `E_INVALIDARG` 拒绝 `MoveFocus`，于是必现退出（wailsapp/wails#6745）。
+- 修复：把 `go-webview2 v1.0.22` 原样放入 `third_party/go-webview2`，用 `go.mod`
+  `replace github.com/wailsapp/go-webview2 => ./third_party/go-webview2` 指向本地；
+  `pkg/edge/chromium.go` 的 `Focus()` 增加 controller 空判断，并把 `MoveFocus` 失败改为
+  `log.Printf`（不再走 `errorCallback`/退出）；`cmd/desktop/desktop_logging.go` 把标准库 `log` 重定向到
+  `logs\webview2.log`，否则 `-H windowsgui` 下这条诊断看不到。
+- 构建/CI：`.github/workflows/desktop-windows.yml` 的 `paths` 加 `third_party/go-webview2/**`；
+  `.github/workflows/app.yml` 的触发路径和 gofmt 检查都排除 `third_party/go-webview2/**`
+  （上游源码本身未 gofmt，不要格式化它，否则违背「原样放入」）。
+- 许可：`third_party/go-webview2/LICENSE` 已复制为 `licenses/go-webview2-MIT.txt`，
+  `scripts/check-license-bundle.sh` 的非空检查已收录，`THIRD_PARTY_NOTICES.md` 记录了修改。
+- 退场条件：等 Wails 上游合入 #6748 并发版后，删除 `go.mod` 的 replace、`third_party/go-webview2/`、`licenses/go-webview2-MIT.txt` 和 `THIRD_PARTY_NOTICES.md` 对应段落，再跟随上游 Wails 版本；同步上游改 Wails 版本时必须检查这条 replace 是否仍兼容。
+
+## 17. Windows 桌面默认日志
+
+- `cmd/desktop/desktop_logging.go`（新增）：Windows 桌面默认把日志写到
+  `%LOCALAPPDATA%\WeKnora Lite\logs\weknora.log`，并在 `LOG_LEVEL` 未设置时默认 `info`
+  （`-H windowsgui` 没有控制台，之前启动即崩看不到日志；默认 debug 会把文档/消息内容预览落盘）；
+  同时把标准库 `log` 重定向到同目录的 `webview2.log`（go-webview2 的诊断走 std log）。
+  `main.go` 的 `configureDesktopStorage` 里只加一行调用。
+- `cmd/desktop/desktop_logging_test.go`（新增）：默认值与显式值保留、std log 落盘；不依赖 Windows 构建标签，跨平台可跑。

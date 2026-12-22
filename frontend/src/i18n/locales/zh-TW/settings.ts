@@ -1367,10 +1367,11 @@ export default {
     dataDirectory: {
       title: '資料目錄',
       description: '資料庫和上傳的檔案預設放在系統碟上。如果系統碟空間不足，可以把整個知識庫換到其他磁碟：重新啟動後會自動複製過去，舊資料會保留到您確認刪除為止。',
-      database: '資料庫目錄',
+      database: '資料庫檔案',
       files: '上傳檔案目錄',
       newDirectory: '新目錄',
-      defaultLabel: '預設目錄',
+      defaultLabel: '預設資料庫檔案',
+      defaultFiles: '預設上傳檔案目錄',
       pendingRestart: '重新啟動應用程式後會把資料複製到新目錄。',
       errorPrefix: '目前仍在原目錄執行：',
       change: '變更目錄…',

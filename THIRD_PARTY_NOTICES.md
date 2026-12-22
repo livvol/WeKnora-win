@@ -160,3 +160,15 @@ than in `licenses/sources/modules.tsv`, which records Go modules only
 - Modifications by WeKnora: none.
 - Corresponding source: [PyPI](https://pypi.org/project/numpy/2.3.4/) and
   [upstream repository](https://github.com/numpy/numpy).
+
+## go-webview2
+
+- Component: `github.com/wailsapp/go-webview2`, version `v1.0.22`, vendored under
+  `third_party/go-webview2` through a `go.mod` replace directive.
+- Used by the Wails v2 Windows webview.
+- License: MIT, reproduced in
+  [`licenses/go-webview2-MIT.txt`](licenses/go-webview2-MIT.txt).
+- Source: [upstream repository](https://github.com/wailsapp/go-webview2/tree/v1.0.22).
+- Modifications by WeKnora: `Chromium.Focus` no longer exits the process when
+  `MoveFocus` fails while a native file dialog has the owner window disabled
+  (see `FORK_CHANGES.md` §16). All other code is unchanged upstream v1.0.22.

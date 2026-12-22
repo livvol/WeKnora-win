@@ -7,8 +7,10 @@ import (
 	"fmt"
 )
 
-// decryptAES128ECB decrypts data encrypted with AES-128-ECB (no padding removal).
-// iLink media files are encrypted with a 16-byte AES key using ECB mode.
+// decryptAES128ECB decrypts data encrypted with AES-128-ECB and removes its
+// PKCS#7 padding. iLink media files are encrypted with a 16-byte AES key using
+// ECB mode. Invalid padding is reported as an error: accepting it would turn a
+// wrong key (or a stale CDN blob) into a valid-looking but corrupt file.
 func decryptAES128ECB(ciphertext, key []byte) ([]byte, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -25,22 +27,17 @@ func decryptAES128ECB(ciphertext, key []byte) ([]byte, error) {
 		block.Decrypt(plaintext[i:i+bs], ciphertext[i:i+bs])
 	}
 
-	// Remove PKCS#7 padding if present
-	if len(plaintext) > 0 {
-		padLen := int(plaintext[len(plaintext)-1])
-		if padLen > 0 && padLen <= bs && padLen <= len(plaintext) {
-			valid := true
-			for i := 0; i < padLen; i++ {
-				if plaintext[len(plaintext)-1-i] != byte(padLen) {
-					valid = false
-					break
-				}
-			}
-			if valid {
-				plaintext = plaintext[:len(plaintext)-padLen]
-			}
+	// Remove PKCS#7 padding.
+	padLen := int(plaintext[len(plaintext)-1])
+	if padLen == 0 || padLen > bs || padLen > len(plaintext) {
+		return nil, fmt.Errorf("invalid PKCS#7 padding length %d", padLen)
+	}
+	for i := 0; i < padLen; i++ {
+		if plaintext[len(plaintext)-1-i] != byte(padLen) {
+			return nil, fmt.Errorf("invalid PKCS#7 padding")
 		}
 	}
+	plaintext = plaintext[:len(plaintext)-padLen]
 
 	return plaintext, nil
 }

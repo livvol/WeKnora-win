@@ -200,7 +200,11 @@ func (a *Adapter) DownloadFile(ctx context.Context, msg *im.IncomingMessage) (io
 
 	decrypted, err := decryptAES128ECB(encryptedData, aesKey)
 	if err != nil {
-		return nil, "", fmt.Errorf("decrypt file: %w", err)
+		// A wrong key (stale CDN blob) surfaces here as bad padding.
+		return nil, "", fmt.Errorf("%w: decrypt file: %v", im.ErrAttachmentCorrupt, err)
+	}
+	if err := verifyDecryptedAttachment(decrypted, msg); err != nil {
+		return nil, "", err
 	}
 
 	return io.NopCloser(bytes.NewReader(decrypted)), fileName, nil

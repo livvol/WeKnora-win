@@ -4,8 +4,10 @@ export namespace main {
 	    Supported: boolean;
 	    Preference: string;
 	    ActiveDir: string;
+	    ActiveDBPath: string;
 	    ActiveFilesDir: string;
-	    DefaultDir: string;
+	    DefaultDBPath: string;
+	    DefaultFilesDir: string;
 	    PendingRestart: boolean;
 	    LegacyDirs: string[];
 	    LegacyBytes: number;
@@ -21,8 +23,10 @@ export namespace main {
 	        this.Supported = source["Supported"];
 	        this.Preference = source["Preference"];
 	        this.ActiveDir = source["ActiveDir"];
+	        this.ActiveDBPath = source["ActiveDBPath"];
 	        this.ActiveFilesDir = source["ActiveFilesDir"];
-	        this.DefaultDir = source["DefaultDir"];
+	        this.DefaultDBPath = source["DefaultDBPath"];
+	        this.DefaultFilesDir = source["DefaultFilesDir"];
 	        this.PendingRestart = source["PendingRestart"];
 	        this.LegacyDirs = source["LegacyDirs"];
 	        this.LegacyBytes = source["LegacyBytes"];

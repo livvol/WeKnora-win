@@ -455,6 +455,7 @@ func main() {
 func configureDesktopStorage(execPath string) {
 	if goruntime.GOOS == "windows" {
 		configureWindowsDesktopStorage(execPath)
+		configureWindowsDesktopLogging()
 		return
 	}
 

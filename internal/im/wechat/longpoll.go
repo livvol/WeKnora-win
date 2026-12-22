@@ -290,6 +290,7 @@ func (c *LongPollClient) parseMessage(msg *weixinMessage) *im.IncomingMessage {
 			Extra: map[string]string{
 				"context_token": contextToken,
 				"aes_key":       item.FileItem.Media.AESKey,
+				"md5":           item.FileItem.MD5,
 			},
 		}
 
@@ -372,4 +373,5 @@ type fileItem struct {
 	Media    *cdnMedia `json:"media,omitempty"`
 	FileName string    `json:"file_name"`
 	Len      string    `json:"len"` // plaintext bytes as string
+	MD5      string    `json:"md5"` // plaintext bytes digest, used to verify decryption
 }
